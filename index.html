@@ -1635,7 +1635,7 @@ $('tmSave').addEventListener('click', async ()=>{
       toast('บันทึกข้อมูลแล้ว (รูปบัตรอัปโหลดได้เมื่อเชื่อมต่อ Firebase)');
     } else toast('บันทึกข้อมูลผู้พักแล้ว ✓');
     if(state.connected){
-      const boot = await jsonp({action:'bootstrap'});
+      const boot = await api('bootstrap');
       if(boot.ok){ state.rooms=boot.rooms; state.tenants=boot.tenants||[]; }
     }
     $('tenantModalBg').classList.remove('show');
@@ -1654,7 +1654,7 @@ function uploadIdFor(tenantId){
     toast('กำลังอัปโหลดรูปบัตร…');
     try{
       await uploadFile('idcard', {room:t.room, tenantId:t.tenantId, idType:t.idType||'idcard'}, inp.files[0]);
-      const boot = await jsonp({action:'bootstrap'});
+      const boot = await api('bootstrap');
       if(boot.ok) state.tenants = boot.tenants||[];
       renderTenants(); toast('อัปโหลดรูปบัตรแล้ว ✓');
     }catch(e){ toast('อัปโหลดไม่สำเร็จ: '+e.message); }
