@@ -888,6 +888,33 @@ table.tbl tr:hover td{background:#f7f9fb}
 <div class="toast" id="toast"></div>
 <iframe name="upFrame" style="display:none"></iframe>
 
+
+<div class="modal-bg" id="meterRolloverModalBg">
+  <div class="modal" style="max-width:520px">
+    <h3 style="margin-top:0">⚠️ พบเลขมิเตอร์ไฟลดลง</h3>
+    <div id="meterRolloverInfo" style="line-height:1.65"></div>
+    <div class="hint" style="margin-top:10px">
+      กรุณาเลือกสาเหตุให้ถูกต้อง ระบบจะจำวิธีคำนวณนี้ไว้กับข้อมูลมิเตอร์ของเดือนนั้น
+    </div>
+    <div style="display:grid;gap:8px;margin-top:16px">
+      <button class="btn btn-primary" id="meterChooseRollover">↻ มิเตอร์วนรอบ</button>
+      <button class="btn btn-ghost" id="meterChooseReplacement">🔧 เปลี่ยนมิเตอร์ใหม่</button>
+      <button class="btn btn-ghost" id="meterChooseEdit">← กลับไปแก้เลข</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="meterHighUsageModalBg">
+  <div class="modal" style="max-width:500px">
+    <h3 style="margin-top:0">⚠️ ปริมาณใช้ไฟสูงผิดปกติ</h3>
+    <div id="meterHighUsageInfo" style="line-height:1.65"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap">
+      <button class="btn btn-ghost" id="meterHighUsageEdit">กลับไปตรวจเลข</button>
+      <button class="btn btn-primary" id="meterHighUsageConfirm">ยืนยันและบันทึก</button>
+    </div>
+  </div>
+</div>
+
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-app.js";
 import {
@@ -933,7 +960,8 @@ const state = {
   settings: Object.assign({waterRate:18, elecRate:8, waterMinUnits:2, elecMinUnits:10,
     commonFee:100, fineFee:0, wifi:'8484848484', contactPhone:'061-145-6242',
     payNote:'ชำระเงินสดที่สำนักงาน หรือโอนเข้าบัญชีตามที่แจ้งไว้\nกรุณาชำระภายในกำหนด',
-    intervalMonths:12, leadDays:30, fanLabel:'พัดลม'},
+    intervalMonths:12, leadDays:30, fanLabel:'พัดลม',
+    electricMeterDigits:4, allowMeterRollover:true, highUsageWarning:500},
     store.get('settings', {})),
   rooms: [],
   tenants: store.get('demo_tenants', []),
@@ -1230,7 +1258,11 @@ async function api(action, params={}, data){
     const readM = async m=>{
       if(!m) return {};
       const s = await getDocs(query(collection(fbDb,'meterReadings'), where('month','==',m)));
-      const out={}; s.forEach(d=>{ const x=d.data(); out[String(x.room)]={water:x.water??null, elec:x.elec??null}; });
+      const out={}; s.forEach(d=>{ const x=d.data(); out[String(x.room)]={
+        water:x.water??null,
+        elec:x.elec??null,
+        elecMode:x.elecMode||''
+      }; });
       return out;
     };
     const [cur,prev,prev2] = await Promise.all([readM(params.month),readM(params.prev),readM(params.prev2)]);
@@ -1243,11 +1275,19 @@ async function api(action, params={}, data){
       const id = `${data.month}_${r.room}`;
       const ref = doc(fbDb,'meterReadings',id);
       const oldSnap = await getDoc(ref);
-      const before = oldSnap.exists()? {water:oldSnap.data().water??null, elec:oldSnap.data().elec??null} : null;
-      const after = {water:r.water??null, elec:r.elec??null};
+      const before = oldSnap.exists()? {
+        water:oldSnap.data().water??null,
+        elec:oldSnap.data().elec??null,
+        elecMode:oldSnap.data().elecMode||''
+      } : null;
+      const after = {
+        water:r.water??null,
+        elec:r.elec??null,
+        elecMode:r.elecMode||''
+      };
       await setDoc(ref,{
         month:data.month,room:String(r.room),
-        water:after.water,elec:after.elec,
+        water:after.water,elec:after.elec,elecMode:after.elecMode,
         recordedAt:new Date().toISOString(), recordedBy: currentAuthUser?.email||''
       },{merge:true});
       if(JSON.stringify(before)!==JSON.stringify(after)){
@@ -1489,12 +1529,32 @@ function renderAll(){
   applyRolePermissions();
 }
 
-/* ================= การคำนวณหน่วย (ขั้นต่ำ น้ำ/ไฟ) ================= */
+/* ================= การคำนวณหน่วย (ขั้นต่ำ + มิเตอร์ไฟวนรอบ) ================= */
+function electricMeterLimit(){
+  const digits = Math.max(1, Number(state.settings.electricMeterDigits)||4);
+  return Math.pow(10, digits);
+}
 function unitsRaw(room, kind){
-  const p = (state.prevReadings[room]||{})[kind];
-  const c = (state.readings[room]||{})[kind];
+  const prevObj = state.prevReadings[room]||{};
+  const curObj = state.readings[room]||{};
+  const p = prevObj[kind];
+  const c = curObj[kind];
   if(p==null || c==null || c==='') return null;
-  return Math.max(0, c - p);
+
+  if(kind==='elec' && Number(c) < Number(p)){
+    const mode = curObj.elecMode || '';
+    if(mode==='rollover' && state.settings.allowMeterRollover!==false){
+      return electricMeterLimit() - Number(p) + Number(c);
+    }
+    if(mode==='replacement'){
+      // สมมติว่ามิเตอร์ใหม่เริ่มจาก 0000; เลขปัจจุบันจึงเท่ากับหน่วยที่ใช้บนมิเตอร์ใหม่
+      return Math.max(0, Number(c));
+    }
+    // ยังไม่ได้ยืนยันว่าเป็น rollover หรือเปลี่ยนมิเตอร์
+    return null;
+  }
+
+  return Math.max(0, Number(c) - Number(p));
 }
 function unitsBilled(room, kind){
   const raw = unitsRaw(room, kind);
@@ -1531,17 +1591,34 @@ function renderDashboard(){
 function meterAlerts(room){
   const out = [];
   const prev = state.prevReadings[room]||{}, cur = state.readings[room]||{};
-  ['water','elec'].forEach(kind=>{
-    const name = kind==='water'?'น้ำ':'ไฟ';
-    if(prev[kind]!=null && cur[kind]!=null && cur[kind]!=='' && cur[kind] < prev[kind])
-      out.push({level:'red', msg:`เลขมิเตอร์${name}ครั้งนี้ (${cur[kind]}) น้อยกว่าครั้งก่อน (${prev[kind]})`});
-  });
+
+  if(prev.water!=null && cur.water!=null && cur.water!=='' && Number(cur.water) < Number(prev.water)){
+    out.push({level:'red', msg:`เลขมิเตอร์น้ำครั้งนี้ (${cur.water}) น้อยกว่าครั้งก่อน (${prev.water})`});
+  }
+
+  if(prev.elec!=null && cur.elec!=null && cur.elec!=='' && Number(cur.elec) < Number(prev.elec)){
+    if(cur.elecMode==='rollover'){
+      const eu = unitsRaw(room,'elec');
+      out.push({level:'amber', msg:`มิเตอร์ไฟวนรอบ → ใช้จริง ${eu} หน่วย`});
+    }else if(cur.elecMode==='replacement'){
+      const eu = unitsRaw(room,'elec');
+      out.push({level:'amber', msg:`เปลี่ยนมิเตอร์ใหม่ → ใช้จริง ${eu} หน่วย`});
+    }else{
+      out.push({level:'red', msg:`เลขมิเตอร์ไฟครั้งนี้ (${cur.elec}) น้อยกว่าครั้งก่อน (${prev.elec}) — ต้องยืนยัน rollover หรือเปลี่ยนมิเตอร์`});
+    }
+  }
+
   const eu = unitsRaw(room,'elec');
   if(eu === 0) out.push({level:'amber', msg:'ไฟเดือนนี้ = 0 หน่วย'});
+  const high = Number(state.settings.highUsageWarning)||0;
+  if(high>0 && eu!=null && eu>high){
+    out.push({level:'amber', msg:`ไฟเดือนนี้ ${eu} หน่วย สูงกว่าเกณฑ์เตือน ${high} หน่วย`});
+  }
+
   const wu = unitsRaw(room,'water');
   const p2 = state.prev2Readings[room]||{};
   if(wu!=null && wu>0 && prev.water!=null && p2.water!=null){
-    const prevUse = prev.water - p2.water;
+    const prevUse = Number(prev.water) - Number(p2.water);
     if(prevUse > 0 && wu >= prevUse*2)
       out.push({level:'amber', msg:`น้ำเดือนนี้ ${wu} หน่วย สูงกว่าเดือนก่อน (${prevUse} หน่วย) ตั้งแต่ 2 เท่าขึ้นไป`});
   }
@@ -1744,6 +1821,7 @@ function renderMeterGrid(){
       const {room, kind} = e.target.dataset;
       state.readings[room] = state.readings[room]||{};
       state.readings[room][kind] = e.target.value===''? null : Number(e.target.value);
+      if(kind==='elec') state.readings[room].elecMode = '';
       updateUnits(room);
       if($('billRoom').value===room) renderBill();
     });
@@ -1762,10 +1840,112 @@ function updateUnits(room){
     notes.map(n=>`<div style="color:var(--muted)">* ${n}</div>`).join('');
 }
 
+
+function askMeterRollover(room, prev, cur){
+  return new Promise(resolve=>{
+    const limit = electricMeterLimit();
+    const rolloverUnits = limit - Number(prev) + Number(cur);
+    $('meterRolloverInfo').innerHTML = `
+      <div><b>ห้อง ${esc(room)}</b></div>
+      <div>ครั้งก่อน: <b>${fmt(prev)}</b></div>
+      <div>ครั้งนี้: <b>${fmt(cur)}</b></div>
+      <hr style="border:0;border-top:1px solid var(--line);margin:10px 0">
+      <div>ถ้ามิเตอร์ ${Number(state.settings.electricMeterDigits)||4} หลักหมุนครบหนึ่งรอบ</div>
+      <div>จะใช้ไฟ = <b>${fmt(rolloverUnits)} หน่วย</b></div>
+      <div>ถ้าเพิ่งเปลี่ยนมิเตอร์ใหม่และเริ่มจาก 0000</div>
+      <div>จะใช้ไฟ = <b>${fmt(cur)} หน่วย</b></div>`;
+    const bg=$('meterRolloverModalBg');
+    bg.classList.add('show');
+
+    const done = choice=>{
+      bg.classList.remove('show');
+      $('meterChooseRollover').onclick=null;
+      $('meterChooseReplacement').onclick=null;
+      $('meterChooseEdit').onclick=null;
+      resolve(choice);
+    };
+    $('meterChooseRollover').onclick=()=>done('rollover');
+    $('meterChooseReplacement').onclick=()=>done('replacement');
+    $('meterChooseEdit').onclick=()=>done('edit');
+  });
+}
+
+function askHighUsage(room, units){
+  return new Promise(resolve=>{
+    const high=Number(state.settings.highUsageWarning)||0;
+    $('meterHighUsageInfo').innerHTML = `
+      <div><b>ห้อง ${esc(room)}</b></div>
+      <div>คำนวณการใช้ไฟได้ <b>${fmt(units)} หน่วย</b></div>
+      <div>สูงกว่าเกณฑ์เตือนที่ตั้งไว้ <b>${fmt(high)} หน่วย</b></div>
+      <div class="hint" style="margin-top:8px">หากตรวจเลขมิเตอร์แล้วถูกต้อง สามารถยืนยันและบันทึกได้</div>`;
+    const bg=$('meterHighUsageModalBg');
+    bg.classList.add('show');
+
+    const done = ok=>{
+      bg.classList.remove('show');
+      $('meterHighUsageConfirm').onclick=null;
+      $('meterHighUsageEdit').onclick=null;
+      resolve(ok);
+    };
+    $('meterHighUsageConfirm').onclick=()=>done(true);
+    $('meterHighUsageEdit').onclick=()=>done(false);
+  });
+}
+
+async function validateElectricReadingsBeforeSave(){
+  const high=Number(state.settings.highUsageWarning)||0;
+
+  for(const rm of state.rooms){
+    const room=String(rm.room);
+    const prev=(state.prevReadings[room]||{}).elec;
+    const curObj=state.readings[room]||{};
+    const cur=curObj.elec;
+    if(prev==null || cur==null || cur==='') continue;
+
+    if(Number(cur) < Number(prev)){
+      if(state.settings.allowMeterRollover===false){
+        toast(`ห้อง ${room}: เลขมิเตอร์ไฟน้อยกว่าเดือนก่อน และระบบ rollover ถูกปิด`);
+        const inp=document.querySelector(`input[data-room="${room}"][data-kind="elec"]`);
+        inp?.focus();
+        return false;
+      }
+
+      if(!['rollover','replacement'].includes(curObj.elecMode)){
+        const choice=await askMeterRollover(room,prev,cur);
+        if(choice==='edit'){
+          const inp=document.querySelector(`input[data-room="${room}"][data-kind="elec"]`);
+          inp?.focus();
+          return false;
+        }
+        curObj.elecMode=choice;
+        updateUnits(room);
+        if($('billRoom').value===room) renderBill();
+      }
+    }else{
+      curObj.elecMode='';
+    }
+
+    const usage=unitsRaw(room,'elec');
+    if(high>0 && usage!=null && usage>high){
+      const ok=await askHighUsage(room,usage);
+      if(!ok){
+        const inp=document.querySelector(`input[data-room="${room}"][data-kind="elec"]`);
+        inp?.focus();
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
 async function saveReadings(){
+  const valid = await validateElectricReadingsBeforeSave();
+  if(!valid) return;
+
   const rows = state.rooms.map(rm=>({room:rm.room,
     water:(state.readings[rm.room]||{}).water ?? null,
-    elec:(state.readings[rm.room]||{}).elec ?? null}));
+    elec:(state.readings[rm.room]||{}).elec ?? null,
+    elecMode:(state.readings[rm.room]||{}).elecMode || ''}));
   $('btnSaveReadings').disabled=true; toast('กำลังบันทึก…');
   try{
     await api('savereadings', {}, {month:state.month, readings:rows});
@@ -2749,6 +2929,9 @@ function fillSettingsForm(){
   $('setWifi').value      = state.settings.wifi||'';
   $('setContactPhone').value = state.settings.contactPhone||'';
   $('setPayNote').value   = state.settings.payNote||'';
+  if($('setElectricMeterDigits')) $('setElectricMeterDigits').value = state.settings.electricMeterDigits ?? 4;
+  if($('setAllowMeterRollover')) $('setAllowMeterRollover').checked = state.settings.allowMeterRollover !== false;
+  if($('setHighUsageWarning')) $('setHighUsageWarning').value = state.settings.highUsageWarning ?? 500;
   $('setAcInterval').value = state.settings.intervalMonths ?? 12;
   $('setAcLead').value     = state.settings.leadDays ?? 30;
   $('setAcFan').value      = state.settings.fanLabel || 'พัดลม';
@@ -2765,6 +2948,9 @@ function readSettingsForm(){
   state.settings.wifi      = $('setWifi').value;
   state.settings.contactPhone = $('setContactPhone').value;
   state.settings.payNote   = $('setPayNote').value;
+  if($('setElectricMeterDigits')) state.settings.electricMeterDigits = Math.max(1, Number($('setElectricMeterDigits').value)||4);
+  if($('setAllowMeterRollover')) state.settings.allowMeterRollover = $('setAllowMeterRollover').checked;
+  if($('setHighUsageWarning')) state.settings.highUsageWarning = Math.max(0, Number($('setHighUsageWarning').value)||0);
   state.settings.intervalMonths = Number($('setAcInterval').value)||12;
   state.settings.leadDays  = Number($('setAcLead').value)||30;
   state.settings.fanLabel  = $('setAcFan').value.trim()||'พัดลม';
