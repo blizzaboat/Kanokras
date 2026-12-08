@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="th">
 <head>
+  <meta name="knr-release" content="2026-12-rent-v6">
   <meta name="application-name" content="Kanokras Apartment Management">
   <meta name="description" content="Kanokras Apartment Management System">
   <meta name="robots" content="noindex,nofollow">
@@ -352,6 +353,7 @@ table.tbl tr:hover td{background:#f7f9fb}
   <button data-tab="meter">📟 บันทึกมิเตอร์</button>
   <button data-tab="bill">🧾 ออกบิล</button>
   <button data-tab="bills">📑 รายการบิล</button>
+  <button data-tab="rent" id="rentTab">🏠 ค่าเช่ารายห้อง</button>
 </nav>
 <main>
 
@@ -384,6 +386,15 @@ table.tbl tr:hover td{background:#f7f9fb}
   </div>
 </section>
 
+<section class="tabpage" id="page-rent">
+  <div class="card"><h2>ค่าเช่าประจำรายห้อง</h2>
+    <p class="hint">ราคาเริ่มต้นมาจาก Room Master และประวัติราคาใหม่แยกตามเดือนที่เริ่มใช้ การเปลี่ยนราคาจะไม่แก้บิลที่บันทึกแล้ว หรือค่าเช่าที่ override รายเดือนโดยอัตโนมัติ</p>
+    <div class="fields-2"><div class="field"><label>เดือนเริ่มใช้ราคาใหม่</label><input type="month" id="rentEffectiveMonth"></div><div class="field"><label>ค้นหาห้อง</label><input id="rentSearch" placeholder="เช่น 107"></div></div>
+    <div class="btnrow"><button class="btn btn-ghost" id="rentRefresh">↻ โหลดราคาล่าสุด</button></div>
+    <p class="hint" id="rentPageStatus"></p>
+    <div style="overflow-x:auto"><table class="tbl"><thead><tr><th>ห้อง</th><th>ประเภท</th><th>ราคาปัจจุบัน</th><th>ราคาเดือนที่เลือก</th><th>ราคาใหม่ (บาท)</th><th>จัดการ</th></tr></thead><tbody id="rentRows"></tbody></table></div>
+  </div><div class="card"><h2>ประวัติและราคาที่ตั้งล่วงหน้า</h2><div style="overflow-x:auto"><table class="tbl"><thead><tr><th>ห้อง</th><th>เริ่มใช้</th><th>ราคา</th><th>ผู้บันทึก</th><th>เวลาแก้ไข</th></tr></thead><tbody id="rentHistoryRows"></tbody></table></div></div>
+</section>
 <!-- ===== แท็บ: ออกบิล ===== -->
 <section class="tabpage" id="page-bill">
   <div class="bill-layout">
@@ -395,13 +406,16 @@ table.tbl tr:hover td{background:#f7f9fb}
           <select id="billRoom"></select>
         </div>
         <div class="fields-2">
-          <div class="field"><label>ค่าเช่าห้อง (บาท)</label><input type="number" id="fRent"></div>
+          <div class="field"><label>ค่าเช่าห้อง (เฉพาะเดือนนี้)</label><input type="number" id="fRent" min="0" step="0.01"></div>
           <div class="field"><label>ยอดค้างชำระเดิม (บาท)</label><input type="number" id="fArrears" value="0"></div>
           <div class="field"><label>ค่าส่วนกลาง (บาท)</label><input type="number" id="fCommon"></div>
           <div class="field"><label>ค่าปรับ (บาท)</label><input type="number" id="fFine" value="0"></div>
           <div class="field"><label>ค่าโทรศัพท์ (บาท)</label><input type="number" id="fPhone" value="0"></div>
           <div class="field"><label>ค่าที่จอดรถ (บาท)</label><input type="number" id="fParking" value="0"></div>
         </div>
+        <p class="hint" id="rentSourceHint"></p>
+        <div class="btnrow"><button class="btn btn-ghost btn-sm" id="btnResetRent">ใช้ค่าเช่าประจำตามเดือน</button><button class="btn btn-ghost btn-sm" id="btnReviseBill">แก้ไขบิลที่บันทึกแล้ว</button><button class="btn btn-ghost btn-sm" id="btnCancelRevision">ยกเลิกการแก้ไข</button></div>
+        <p class="hint" id="draftSyncStatus"></p><button class="btn btn-ghost btn-sm" id="btnReloadBilling">โหลดข้อมูลล่าสุด / แก้ปัญหาซิงก์</button>
         <div class="field"><label>กำหนดชำระ (อัตโนมัติ: วันที่ 5 ของเดือนถัดไป)</label><input type="date" id="fDue"></div>
         <p class="hint">ค่าน้ำ–ค่าไฟคำนวณจากมิเตอร์ × อัตราในแท็บตั้งค่า (น้ำขั้นต่ำ <span id="hintWMin">2</span> หน่วย, ไฟขั้นต่ำ <span id="hintEMin">10</span> หน่วย)</p>
         <p class="hint" style="margin-top:5px">ค่าที่ปรับรายเดือน เช่น ค่าส่วนกลาง ค่าปรับ ที่จอดรถ และยอดค้างชำระ จะซิงก์ผ่าน Firebase อัตโนมัติและเปิดต่อจากเครื่องอื่นได้</p>
@@ -692,6 +706,7 @@ table.tbl tr:hover td{background:#f7f9fb}
         <option value="">ทุกประเภท</option>
         <option value="meter">มิเตอร์</option>
         <option value="billDraft">ค่าปรับบิลรายเดือน</option>
+        <option value="rent">ค่าเช่าประจำ</option>
         <option value="bill">บิล</option>
         <option value="payment">สถานะชำระ</option>
         <option value="tenant">ผู้พัก</option>
@@ -767,7 +782,7 @@ table.tbl tr:hover td{background:#f7f9fb}
     <div class="fields-2">
       <div class="field"><label>ห้อง</label><select id="tmRoom"></select></div>
       <div class="field"><label>ประเภทห้อง</label>
-        <select id="tmType">
+        <select id="tmType" disabled>
           <option>พัดลม</option><option>แอร์กลาง</option><option>แอร์ใหญ่</option>
         </select></div>
       <div class="field"><label>ชื่อ</label><input type="text" id="tmFirst"></div>
@@ -783,10 +798,7 @@ table.tbl tr:hover td{background:#f7f9fb}
       <input type="file" id="tmIdFile" accept="image/*">
       <p class="hint" id="tmIdHint"></p>
     </div>
-    <label style="display:flex;gap:8px;align-items:center;font-size:13.5px;margin-bottom:12px">
-      <input type="checkbox" id="tmApplyRent" checked style="width:auto">
-      ตั้งค่าเช่าตามประเภทห้อง (พัดลม 2,400 / แอร์กลาง 2,600 / แอร์ใหญ่ 3,000)
-    </label>
+    <p class="hint" id="tmRentHint">การแก้ไขผู้พักจะไม่เปลี่ยนค่าเช่าประจำห้อง</p>
     <div class="btnrow" style="margin-top:4px">
       <button class="btn btn-primary" id="tmSave">💾 บันทึก</button>
       <button class="btn btn-ghost" id="tmCancel">ยกเลิก</button>
@@ -922,7 +934,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-auth.js";
 import {
   getFirestore, collection, doc, getDoc, getDocs, query, where, orderBy, limit,
-  setDoc, updateDoc, deleteDoc, addDoc, serverTimestamp
+  setDoc, updateDoc, deleteDoc, addDoc, serverTimestamp, runTransaction
 } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-firestore.js";
 
 /* Production Firebase configuration. Access control is enforced by Firebase Authentication and Firestore Security Rules. */
@@ -956,22 +968,23 @@ const store = {
 const state = {
   apiUrl: '',
   connected: false,
-  month: new Date().toISOString().slice(0,7),
+  month: localMonth(),
   settings: Object.assign({waterRate:18, elecRate:8, waterMinUnits:2, elecMinUnits:10,
     commonFee:100, fineFee:0, wifi:'8484848484', contactPhone:'061-145-6242',
     payNote:'ชำระเงินสดที่สำนักงาน หรือโอนเข้าบัญชีตามที่แจ้งไว้\nกรุณาชำระภายในกำหนด',
     intervalMonths:12, leadDays:30, fanLabel:'พัดลม',
     electricMeterDigits:4, allowMeterRollover:true, highUsageWarning:500},
-    store.get('settings', {})),
+    {}),
   rooms: [],
-  tenants: store.get('demo_tenants', []),
-  bills: store.get('demo_bills', []),
+  tenants: [],
+  bills: [],
   readings: {}, prevReadings: {}, prev2Readings: {},
   meterPhotos: [],
   // เก็บค่าที่ปรับในหน้าออกบิล แยกตามเดือนและห้อง
   // เช่น 2026-07|201 เพื่อไม่ให้ค่าของแต่ละห้องทับกัน
   billDrafts: {},
   billDraftTimers: {},
+  rentSchedules: {}, draftPending: {}, draftChain: Promise.resolve(), draftInFlight:0, meterDirty:false, billRevision:null, billingBusy:false, billingReady:false,
   auditLogs: [],
   ac: { rooms:[], log:[], summary:[], stats:{}, loaded:false },
 };
@@ -1016,12 +1029,13 @@ function applyRolePermissions(){
   });
 
   // Settings controls
-  if($('btnSaveLocal')) $('btnSaveLocal').style.display = canEditSettings() ? '' : 'none';
+  if($('btnSaveLocal')) $('btnSaveLocal').style.display = 'none';
   if($('btnSaveRemote')) $('btnSaveRemote').style.display = canEditSettings() ? '' : 'none';
 
   // Tenant modal: staff may edit tenant data, but not room pricing/type defaults
-  if($('tmType')) $('tmType').disabled = isStaff();
-  if($('tmApplyRent')) $('tmApplyRent').disabled = isStaff();
+  if($('tmType')) $('tmType').disabled = true;
+  $('rentTab').style.display=canManageBilling()?'':'none';
+  applyBillEditState();
 
   // AC room master tab: admin/manager only
   const acRoomTab = document.querySelector('#module-ac nav.tabs button[data-tab="acrooms"]');
@@ -1077,7 +1091,7 @@ async function writeAudit({type, action, entityId='', room='', before=null, afte
 function auditTypeLabel(t){
   return ({
     meter:'มิเตอร์',
-    billDraft:'ค่าปรับบิล',
+    billDraft:'ค่าปรับบิล', rent:'ค่าเช่าประจำ',
     bill:'บิล',
     payment:'ชำระเงิน',
     tenant:'ผู้พัก',
@@ -1178,12 +1192,19 @@ function dueOf(ym){ // วันที่ 5 ของเดือนถัดไ
   const d=new Date(y, m, 5);
   return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-05';
 }
-function todayISO(){ return new Date().toISOString().slice(0,10); }
+function todayISO(){ return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()); }
+function localMonth(){ return todayISO().slice(0,7); }
 function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('show');
   clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('show'),2800); }
 function typeOf(room){ const r=state.rooms.find(x=>x.room===room); return r? (r.type||'พัดลม') : ''; }
 function activeTenantOf(room){ return state.tenants.find(t=>t.room===room && t.status==='active'); }
 function tenantName(t){ return t? [t.firstName,t.lastName].filter(Boolean).join(' ') : ''; }
+function tenantForMonth(room,month=state.month){
+ const next=month+'-31';
+ return state.tenants.filter(t=>String(t.room)===String(room) && (!t.moveInDate||t.moveInDate<=next) && (t.moveOutDate?t.moveOutDate>=month+'-01':t.status==='active')).sort((a,b)=>String(b.moveInDate||'').localeCompare(String(a.moveInDate||'')))[0];
+}
+function billedTenant(room){ const b=finalBill(room); if(b){ const t=state.tenants.find(t=>t.tenantId===b.tenantId); const name=b.tenantName||''; return {firstName:b.tenantFirstName??(name?name.split(' ')[0]:''),lastName:b.tenantLastName??(name?name.split(' ').slice(1).join(' '):''),tenantId:b.tenantId,moveInDate:b.moveInDate}; } return tenantForMonth(room); }
+
 
 /* ================= สลับโมดูล / แท็บ ================= */
 function showModule(name){
@@ -1215,7 +1236,8 @@ document.querySelectorAll('nav.tabs').forEach(nav=>{
       b.classList.add('active');
       $('page-'+b.dataset.tab).classList.add('active');
       const t = b.dataset.tab;
-      if(t==='bill'){ renderBill(); renderBillHistory(); }
+      if(t==='bill'){ loadRoomIntoForm(); }
+      if(t==='rent'){ if(!canManageBilling()){ $('page-rent').classList.remove('active'); nav.querySelector('[data-tab="dash"]').click(); return; } renderRentPage(); }
       if(t==='dash') renderDashboard();
       if(t==='bills') renderBillsTable();
       if(t==='acdash') renderACDash();
@@ -1271,28 +1293,15 @@ async function api(action, params={}, data){
 
   if(a==='savereadings'){
     for(const r of data.readings||[]){
-      if(r.water==null && r.elec==null) continue;
-      const id = `${data.month}_${r.room}`;
-      const ref = doc(fbDb,'meterReadings',id);
-      const oldSnap = await getDoc(ref);
-      const before = oldSnap.exists()? {
-        water:oldSnap.data().water??null,
-        elec:oldSnap.data().elec??null,
-        elecMode:oldSnap.data().elecMode||''
-      } : null;
-      const after = {
-        water:r.water??null,
-        elec:r.elec??null,
-        elecMode:r.elecMode||''
-      };
-      await setDoc(ref,{
-        month:data.month,room:String(r.room),
-        water:after.water,elec:after.elec,elecMode:after.elecMode,
-        recordedAt:new Date().toISOString(), recordedBy: currentAuthUser?.email||''
-      },{merge:true});
-      if(JSON.stringify(before)!==JSON.stringify(after)){
-        await writeAudit({type:'meter',action:'save',entityId:id,room:r.room,before,after});
-      }
+      if(r.water==null && r.elec==null)throw Error('ห้อง '+r.room+' ไม่สามารถล้างเลขทั้งสองมิเตอร์โดยไม่ตั้งใจ');
+      const id=`${data.month}_${r.room}`, ref=doc(fbDb,'meterReadings',id), ar=doc(collection(fbDb,'auditLogs'));
+      await runTransaction(fbDb,async tx=>{
+        const s=await tx.get(ref), before=meterFields(s.exists()?s.data():null), after=meterFields(r), expected=meterFields(data.baseline?.[r.room]);
+        if(JSON.stringify(before)===JSON.stringify(after))return;
+        if(JSON.stringify(before)!==JSON.stringify(expected))throw Error('ห้อง '+r.room+' มีคนแก้มิเตอร์จากอีกเครื่อง กรุณาโหลดข้อมูลใหม่');
+        tx.set(ref,{month:data.month,room:String(r.room),...after,recordedAt:new Date().toISOString(),recordedBy:currentAuthUser.email,meterWriteAt:serverTimestamp()},{merge:true});
+        tx.set(ar,auditRecord('meter','save',String(r.room),id,before,after));
+      });
     }
     return {ok:true};
   }
@@ -1304,43 +1313,35 @@ async function api(action, params={}, data){
       items:x.items||{}, total:Number(x.total)||0,due:fsDate(x.due),
       status:x.status||'รอชำระ', paidDate:fsDate(x.paidDate),
       tenantId:x.tenantId||'', tenantName:x.tenantName||'',
-      moveInDate:fsDate(x.moveInDate), savedAt:x.savedAt||''
+      moveInDate:fsDate(x.moveInDate), savedAt:x.savedAt||'', roomType:x.roomType||'', itemDetails:x.itemDetails||null, tenantFirstName:x.tenantFirstName, tenantLastName:x.tenantLastName
     }))};
   }
 
+
   if(a==='savebill'){
-    const b=data.bill, id=`${data.month}_${b.room}`, t=activeTenantOf(String(b.room));
-    const ref = doc(fbDb,'bills',id);
-    const existing = await getDoc(ref);
-    const ex = existing.exists()? existing.data() : {};
-    const before = existing.exists()? {
-      items:ex.items||{}, total:Number(ex.total)||0, due:ex.due||'',
-      status:ex.status||'รอชำระ'
-    } : null;
-    const after = {
-      items:b.items||{}, total:Number(b.total)||0, due:b.due||'',
-      status:ex.status||'รอชำระ'
-    };
-    await setDoc(ref,{
-      month:data.month, room:String(b.room), billNo:b.no||'',
-      items:after.items, total:after.total, due:after.due,
-      status:after.status, paidDate:ex.paidDate||'',
-      tenantId:t?.tenantId||'', tenantName:t?tenantName(t):'',
-      moveInDate:t?.moveInDate||'',
-      savedAt:new Date().toISOString(), updatedBy:currentAuthUser?.email||''
-    },{merge:true});
-    await writeAudit({
-      type:'bill', action: existing.exists()?'update':'create',
-      entityId:id, room:b.room, before, after
+    const b=data.bill, id=`${data.month}_${b.room}`, ref=doc(fbDb,'bills',id), ar=doc(collection(fbDb,'auditLogs'));
+    await runTransaction(fbDb,async tx=>{
+      const s=await tx.get(ref), ex=s.exists()?s.data():null;
+      if(ex&&(!data.revise||isLockedBill(ex)||(ex.savedAt||'')!==data.expectedSavedAt))throw Error('บิลถูกบันทึกหรือเปลี่ยนสถานะแล้ว กรุณาโหลดใหม่');
+      if(!ex&&data.revise)throw Error('ไม่พบบิลเดิม');
+      if(!ex&&!b.tenantId)throw Error('ไม่พบผู้พักในเดือนที่ออกบิล');
+      const t=state.tenants.find(x=>x.tenantId===b.tenantId);
+      const before=ex?{items:ex.items||{},total:ex.total,due:ex.due}:null;
+      const after={items:b.items,total:b.total,due:b.due};
+      const base=ex?{}:{month:data.month,room:String(b.room),billNo:b.no,tenantId:b.tenantId,tenantName:b.tenant,tenantFirstName:t?.firstName||'',tenantLastName:t?.lastName||'',moveInDate:b.moveInDate||'',roomType:b.type,status:'รอชำระ',paidDate:''};
+      tx.set(ref,{...base,...after,itemDetails:b.itemDetails,savedAt:new Date().toISOString(),updatedBy:currentAuthUser.email,billWriteAt:serverTimestamp()},{merge:true});
+      tx.set(ar,auditRecord('bill',ex?'revise':'create',String(b.room),id,before,after));
     });
     return {ok:true};
   }
+
 
   if(a==='setbillstatus' || a==='markpaid'){
     const id=`${data.month}_${data.room}`;
     const ref=doc(fbDb,'bills',id);
     const oldSnap=await getDoc(ref);
-    const old=oldSnap.exists()?oldSnap.data():{};
+    if(!oldSnap.exists())throw Error('ไม่พบบิลที่ต้องการเปลี่ยนสถานะ');
+    const old=oldSnap.data();
     const newStatus=a==='markpaid'?'ชำระแล้ว':data.status;
     const newPaid=(a==='markpaid'||data.status==='ชำระแล้ว') ? (data.paidDate||todayISO()) : '';
     await setDoc(ref,{
@@ -1372,13 +1373,12 @@ async function api(action, params={}, data){
   if(a==='savetenant'){
     let tenantId=data.tenantId;
     if(!tenantId){
-      const all=await fsAll('tenants');
-      let max=0; all.forEach(x=>{const m=String(x.tenantId||x.__id).match(/^T-(\d+)$/); if(m)max=Math.max(max,+m[1]);});
-      tenantId='T-'+String(max+1).padStart(4,'0');
+      tenantId='T-'+doc(collection(fbDb,'tenants')).id;
     }
     const ref=doc(fbDb,'tenants',tenantId);
     const old=await getDoc(ref);
     const ex=old.exists()?old.data():{};
+    const all=await fsAll('tenants'); if(all.some(t=>String(t.room)===String(data.room)&&t.status==='active'&&t.tenantId!==tenantId))throw Error('ห้องนี้มีผู้พักอยู่แล้ว กรุณาตรวจสอบจากข้อมูลล่าสุด');
     const before=old.exists()?{
       room:String(ex.room||''),firstName:ex.firstName||'',lastName:ex.lastName||'',
       phone:ex.phone||'',idType:ex.idType||'',idNumberLast4:ex.idNumberLast4||'',
@@ -1390,20 +1390,13 @@ async function api(action, params={}, data){
       moveInDate:data.moveInDate||'',moveOutDate:ex.moveOutDate||'',
       status:ex.status||'active'
     };
-    await setDoc(ref,Object.assign({
-      tenantId,
-      idImageFileId:ex.idImageFileId||'', idImageUrl:ex.idImageUrl||'',
-      createdAt:ex.createdAt||new Date().toISOString(), updatedAt:new Date().toISOString()
-    },after),{merge:true});
+    const profile={room:after.room,firstName:after.firstName,lastName:after.lastName,phone:after.phone,idType:after.idType,idNumberLast4:after.idNumberLast4,moveInDate:after.moveInDate,updatedAt:new Date().toISOString()};
+    await setDoc(ref,old.exists()?profile:{...profile,tenantId,idImageFileId:'',idImageUrl:'',createdAt:new Date().toISOString(),moveOutDate:'',status:'active'},{merge:true});
     await writeAudit({
       type:'tenant',action:old.exists()?'update':'create',
       entityId:tenantId,room:data.room,before,after
     });
-    if(data.roomType && !isStaff()){
-      const patch={type:data.roomType};
-      if(data.applyDefaultRent) patch.rent=ROOM_TYPES[data.roomType]||0;
-      await setDoc(doc(fbDb,'rooms',String(data.room)),patch,{merge:true});
-    }
+    // Tenant profile is independent of room master and rent.
     return {ok:true,tenantId};
   }
 
@@ -1459,7 +1452,8 @@ async function api(action, params={}, data){
     const room=String(data.room);
     const ref=doc(fbDb,'rooms',room);
     const oldSnap=await getDoc(ref);
-    const old=oldSnap.exists()?oldSnap.data():{};
+    if(!oldSnap.exists())throw Error('ห้องนี้ไม่มีใน Room Master');
+    const old=oldSnap.data();
     const before={hasAircon:!!old.hasAircon,acType:old.acType||'',acNote:old.acNote||''};
     const after={hasAircon:true,acType:data.type||'',acNote:data.note||''};
     await setDoc(ref,Object.assign({room},after),{merge:true});
@@ -1495,17 +1489,18 @@ async function connect(){
     state.connected = true;
     state.ac.loaded = false;
     if(boot.settings) Object.assign(state.settings, boot.settings);
-    if(boot.rooms && boot.rooms.length) state.rooms = boot.rooms;
+    state.rooms = boot.rooms||[];
     state.tenants = boot.tenants || [];
     $('connDot').classList.add('on');
     $('homeConnHint').textContent = 'เชื่อมต่อ Firebase แล้ว ✓';
-    await Promise.all([loadMonth(), loadBills()]);
+    await Promise.all([loadMonth(), loadBills(),loadRentSchedules()]);
     await loadBillDrafts();
+    state.billingReady=true;
     renderAll();
     if($('module-ac').classList.contains('active')) loadAC(true);
   }catch(e){
     state.connected = false; $('connDot').classList.remove('on');
-    toast('โหลด Firebase ไม่สำเร็จ: '+e.message);
+    state.billingReady=false; toast('โหลด Firebase ไม่สำเร็จ: '+e.message); throw e;
   }
 }
 
@@ -1514,14 +1509,15 @@ async function loadMonth(){
     const prev = prevMonthOf(state.month);
     const r = await api('readings', {month:state.month, prev, prev2:prevMonthOf(prev)});
     state.readings = r.readings||{};
+    state.meterDirty=false; state.meterBaseline=structuredClone(state.readings);
     state.prevReadings = r.prevReadings||{};
     state.prev2Readings = r.prev2Readings||{};
     state.meterPhotos = r.photos||[];
-  }catch(e){ toast('โหลดมิเตอร์ไม่สำเร็จ: '+e.message); }
+  }catch(e){ state.readings={};state.prevReadings={};state.prev2Readings={};throw e; }
 }
 async function loadBills(){
   try{ const r = await api('bills'); state.bills = r.bills||[]; }
-  catch(e){ toast('โหลดรายการบิลไม่สำเร็จ'); }
+  catch(e){ throw e; }
 }
 function renderAll(){
   fillSettingsForm(); renderMeterGrid(); refreshBillForm();
@@ -1530,6 +1526,7 @@ function renderAll(){
 }
 
 /* ================= การคำนวณหน่วย (ขั้นต่ำ + มิเตอร์ไฟวนรอบ) ================= */
+function meterFields(x){return {water:x?.water??null,elec:x?.elec??null,elecMode:x?.elecMode||''};}
 function electricMeterLimit(){
   const digits = Math.max(1, Number(state.settings.electricMeterDigits)||4);
   return Math.pow(10, digits);
@@ -1541,9 +1538,11 @@ function unitsRaw(room, kind){
   const c = curObj[kind];
   if(p==null || c==null || c==='') return null;
 
+  if(!Number.isFinite(Number(c))||!Number.isFinite(Number(p))||Number(c)<0||Number(p)<0)return null;
   if(kind==='elec' && Number(c) < Number(p)){
     const mode = curObj.elecMode || '';
     if(mode==='rollover' && state.settings.allowMeterRollover!==false){
+      if(Number(p)>=electricMeterLimit()||Number(c)>=electricMeterLimit())return null;
       return electricMeterLimit() - Number(p) + Number(c);
     }
     if(mode==='replacement'){
@@ -1554,7 +1553,8 @@ function unitsRaw(room, kind){
     return null;
   }
 
-  return Math.max(0, Number(c) - Number(p));
+  if(!Number.isFinite(Number(c))||!Number.isFinite(Number(p))||Number(c)<0||Number(p)<0||Number(c)<Number(p))return null;
+  return Number(c) - Number(p);
 }
 function unitsBilled(room, kind){
   const raw = unitsRaw(room, kind);
@@ -1672,6 +1672,7 @@ function openTenantModal(t){
   const freeRoom = state.rooms.find(r=>!activeTenantOf(r.room));
   $('tmRoom').value = t? t.room : (freeRoom||state.rooms[0]).room;
   $('tmType').value = typeOf($('tmRoom').value)||'พัดลม';
+  showTenantRentHint();
   $('tmFirst').value = t? t.firstName||'' : '';
   $('tmLast').value  = t? t.lastName||''  : '';
   $('tmPhone').value = t? t.phone||''     : '';
@@ -1685,18 +1686,20 @@ function openTenantModal(t){
 }
 function editTenant(id){ const t = state.tenants.find(x=>x.tenantId===id); if(t) openTenantModal(t); }
 
-$('tmRoom').addEventListener('change', ()=>{ $('tmType').value = typeOf($('tmRoom').value)||'พัดลม'; });
+function showTenantRentHint(){ $('tmRentHint').textContent='ค่าเช่าประจำเดือนปัจจุบัน '+fmt(effectiveRent($('tmRoom').value, localMonth()))+' บาท · การบันทึกผู้พักไม่เปลี่ยนค่าเช่า'; }
+$('tmRoom').addEventListener('change', ()=>{ $('tmType').value = typeOf($('tmRoom').value)||'พัดลม'; showTenantRentHint(); });
 $('btnAddTenant').addEventListener('click', ()=>openTenantModal(null));
 $('tmCancel').addEventListener('click', ()=>$('tenantModalBg').classList.remove('show'));
 
 $('tmSave').addEventListener('click', async ()=>{
   if(!$('tmFirst').value.trim()){ toast('กรุณากรอกชื่อ'); return; }
+  const occ=activeTenantOf($('tmRoom').value);
+  if(occ && occ.tenantId!==editingTenantId){ toast('ห้องนี้มีผู้พักอยู่แล้ว กรุณาตรวจสอบก่อน'); return; }
   $('tmSave').disabled = true;
   try{
     const r = await api('savetenant', {}, {
       tenantId: editingTenantId,
-      room: $('tmRoom').value, roomType: $('tmType').value,
-      applyDefaultRent: $('tmApplyRent').checked,
+      room: $('tmRoom').value,
       firstName: $('tmFirst').value.trim(), lastName: $('tmLast').value.trim(),
       phone: $('tmPhone').value.trim(),
       idType: $('tmIdType').value, idNumberLast4: $('tmIdLast4').value.trim(),
@@ -1821,6 +1824,7 @@ function renderMeterGrid(){
       const {room, kind} = e.target.dataset;
       state.readings[room] = state.readings[room]||{};
       state.readings[room][kind] = e.target.value===''? null : Number(e.target.value);
+      state.meterDirty=true;
       if(kind==='elec') state.readings[room].elecMode = '';
       updateUnits(room);
       if($('billRoom').value===room) renderBill();
@@ -1900,6 +1904,7 @@ async function validateElectricReadingsBeforeSave(){
     const prev=(state.prevReadings[room]||{}).elec;
     const curObj=state.readings[room]||{};
     const cur=curObj.elec;
+    if(JSON.stringify(meterFields(curObj))===JSON.stringify(meterFields(state.meterBaseline?.[room])))continue;
     if(prev==null || cur==null || cur==='') continue;
 
     if(Number(cur) < Number(prev)){
@@ -1939,6 +1944,10 @@ async function validateElectricReadingsBeforeSave(){
 }
 
 async function saveReadings(){
+  if(state.billingBusy||!state.billingReady)return;
+  setBillingBusy(true);
+  try{
+  for(const [room,r] of Object.entries(state.readings)){if([r.water,r.elec].some(v=>v!=null&&(!Number.isFinite(Number(v))||Number(v)<0||!Number.isInteger(Number(v))))){toast('ห้อง '+room+' เลขมิเตอร์ไม่ถูกต้อง');return;}}
   const valid = await validateElectricReadingsBeforeSave();
   if(!valid) return;
 
@@ -1948,102 +1957,126 @@ async function saveReadings(){
     elecMode:(state.readings[rm.room]||{}).elecMode || ''}));
   $('btnSaveReadings').disabled=true; toast('กำลังบันทึก…');
   try{
-    await api('savereadings', {}, {month:state.month, readings:rows});
+    const changed=rows.filter(r=>JSON.stringify(meterFields(r))!==JSON.stringify(meterFields(state.meterBaseline?.[r.room])));
+    await api('savereadings', {}, {month:state.month, readings:changed, baseline:state.meterBaseline||{}});
+    state.meterBaseline=structuredClone(state.readings);
+    state.meterDirty=false;
     toast('บันทึกมิเตอร์ลง Firebase แล้ว ✓');
     renderDashboard();
   }catch(e){ toast('บันทึกไม่สำเร็จ: '+e.message); }
-  $('btnSaveReadings').disabled=false;
+  }finally{setBillingBusy(false);}
 }
 
+
+
+/* ================= Effective-dated room rent ================= */
+function validMonth(m){ return /^\d{4}-(0[1-9]|1[0-2])$/.test(m||''); }
+function validRent(n){ return typeof n==='number' && Number.isFinite(n) && n>=0 && n<=100000 && Math.abs(n*100-Math.round(n*100))<1e-6; }
+function rentEntry(room,month){ return Object.values(state.rentSchedules).filter(x=>String(x.room)===String(room)&&x.effectiveMonth<=month).sort((a,b)=>b.effectiveMonth.localeCompare(a.effectiveMonth))[0]; }
+function effectiveRent(room,month=state.month){ const e=rentEntry(room,month); const base=state.rooms.find(r=>String(r.room)===String(room))?.rent; return Number(e?e.rent:base??0); }
+async function loadRentSchedules(){ const all=await fsAll('rentSchedules'); state.rentSchedules=Object.fromEntries(all.map(x=>[x.__id,x])); }
+function renderRentPage(){
+ if(!canManageBilling()) return;
+ const m=$('rentEffectiveMonth').value||localMonth(); $('rentEffectiveMonth').value=m;
+ const q=$('rentSearch').value.trim();
+ const rooms=state.rooms.filter(r=>String(r.room).includes(q));
+ $('rentRows').innerHTML=rooms.map(r=>{ const room=String(r.room), now=effectiveRent(room,localMonth()), planned=effectiveRent(room,m); return `<tr><td><b>${esc(room)}</b></td><td>${esc(r.type||'—')} <button class="btn btn-ghost btn-sm" data-type-room="${esc(room)}">แก้ประเภท</button></td><td>${fmt(now)}</td><td>${fmt(planned)}</td><td><input type="number" min="0" max="100000" step="0.01" value="${planned}" data-rent-input="${esc(room)}" style="min-width:100px"></td><td><button class="btn btn-primary btn-sm" data-rent-save="${esc(room)}">บันทึกราคา</button></td></tr>`; }).join('');
+ $('rentHistoryRows').innerHTML=Object.values(state.rentSchedules).filter(x=>String(x.room).includes(q)).sort((a,b)=>b.effectiveMonth.localeCompare(a.effectiveMonth)||String(a.room).localeCompare(String(b.room))).map(x=>`<tr><td>${esc(x.room)}</td><td>${esc(thaiMonth(x.effectiveMonth))}</td><td>${fmt(x.rent)}</td><td>${esc(x.updatedBy||'')}</td><td>${esc(auditTimeText(x.updatedAt))}</td></tr>`).join('')||'<tr><td colspan="5" class="hint">ยังไม่มีการตั้งราคาใหม่</td></tr>';
+ $('rentPageStatus').textContent='ราคาฐานเดิมใน rooms จะไม่ถูกเขียนทับ · ตั้งราคาเดือนปัจจุบันหรืออนาคตได้';
+}
+function auditRecord(type,action,room,entityId,before,after){ return {type,action,room,entityId,before:auditSafe(before),after:auditSafe(after),note:'',userEmail:currentAuthUser.email,userName:currentAuthorizedUser.name||'',role:currentRole(),createdAt:new Date().toISOString(),serverAt:serverTimestamp()}; }
+async function saveRoomRent(room,month,rent){
+ if(!canManageBilling()||!validMonth(month)||month<localMonth()||!validRent(rent)) throw Error('เลือกเดือนปัจจุบันหรืออนาคต และระบุราคาที่ถูกต้อง (0–100,000 บาท)');
+ const id=room+'_'+month, known=state.rentSchedules[id], prior=effectiveRent(room,month);
+ if(!confirm(`ห้อง ${room} ตั้งค่าเช่า ${fmt(rent)} บาท เริ่ม ${thaiMonth(month)} (เดิม ${fmt(prior)})?\nบิลเดิมและค่า override รายเดือนจะไม่ถูกแก้`))return false;
+ const ref=doc(fbDb,'rentSchedules',id), ar=doc(collection(fbDb,'auditLogs'));
+ await runTransaction(fbDb,async tx=>{
+   const [rs,ss]=await Promise.all([tx.get(doc(fbDb,'rooms',room)),tx.get(ref)]);
+   if(!rs.exists())throw Error('ไม่พบห้อง');
+   const old=ss.exists()?ss.data():null;
+   if((old?.auditId||null)!==(known?.auditId||null))throw Error('มีการแก้ราคาจากอีกเครื่อง กรุณาโหลดล่าสุด');
+   const before={rent:old?old.rent:prior,effectiveMonth:month,hadSchedule:!!old};
+   const after={rent,effectiveMonth:month,hadSchedule:true};
+   tx.set(ar,auditRecord('rent','set_room_rent',room,id,before,after));
+   tx.set(ref,{room,effectiveMonth:month,rent,updatedBy:currentAuthUser.email,updatedAt:new Date().toISOString(),writeAt:serverTimestamp(),auditId:ar.id});
+ });
+ await loadRentSchedules(); renderRentPage(); loadRoomIntoForm(); return true;
+}
+async function changeRoomType(room){
+ if(!canManageBilling())return;
+ const r=state.rooms.find(x=>String(x.room)===room); if(!r)return;
+ const t=prompt('ประเภทห้อง (พัดลม / แอร์กลาง / แอร์ใหญ่) — ไม่เปลี่ยนค่าเช่า',r.type||'');
+ if(t===null||t===r.type)return; if(!Object.hasOwn(ROOM_TYPES,t)){toast('ประเภทห้องไม่ถูกต้อง');return;}
+ if(!confirm(`เปลี่ยนประเภทห้อง ${room} เป็น ${t} โดยไม่เปลี่ยนค่าเช่า?`))return;
+ const ref=doc(fbDb,'rooms',room), ar=doc(collection(fbDb,'auditLogs'));
+ await runTransaction(fbDb,async tx=>{const s=await tx.get(ref); if(!s.exists()||s.data().type!==r.type)throw Error('ข้อมูลห้องเปลี่ยนแล้ว กรุณาโหลดใหม่'); tx.update(ref,{type:t}); tx.set(ar,auditRecord('room','change_room_type',room,room,{type:r.type},{type:t}));});
+ state.rooms=(await api('bootstrap')).rooms; renderRentPage(); renderAll();
+}
+$('rentEffectiveMonth').value=localMonth();
+$('rentEffectiveMonth').addEventListener('change',renderRentPage);
+$('rentSearch').addEventListener('input',renderRentPage);
+$('rentRefresh').addEventListener('click',async()=>{try{await flushBillDrafts(); state.rooms=(await api('bootstrap')).rooms; await loadRentSchedules(); renderRentPage(); loadRoomIntoForm();}catch(e){toast(e.message);}});
+$('rentRows').addEventListener('click',async e=>{if(state.billingBusy){toast('กำลังบันทึกข้อมูล กรุณาดำเนินการใหม่หลังเสร็จ');return;}const b=e.target.closest('button'); if(!b)return; const room=b.dataset.rentSave||b.dataset.typeRoom; if(!room)return; b.disabled=true; try{if(b.dataset.typeRoom){await changeRoomType(room);}else{const inp=[...$('rentRows').querySelectorAll('[data-rent-input]')].find(x=>x.dataset.rentInput===room); if(!inp||inp.value==='')throw Error('กรุณากรอกราคา'); await flushBillDrafts(); if(await saveRoomRent(room,$('rentEffectiveMonth').value,Number(inp.value)))toast('บันทึกค่าเช่าพร้อมประวัติแล้ว ✓');}}catch(err){toast('ไม่สำเร็จ: '+err.message);}finally{b.disabled=false;}});
 
 /* ================= Bill Drafts: sync ข้ามเครื่องผ่าน Firestore ================= */
-function savedBillDraft(room){
-  const b = state.bills.find(x =>
-    x.month === state.month &&
-    String(x.room) === String(room) &&
-    x.status !== 'ยกเลิก'
-  );
-  if(!b) return {};
-  const it = b.items || {};
-  return {
-    rent: Number(it['ค่าเช่าห้อง']) || 0,
-    arrears: Number(it['ยอดค้างชำระเดิม']) || 0,
-    common: Number(it['ค่าส่วนกลาง']) || 0,
-    fine: Number(it['ค่าปรับ']) || 0,
-    phone: Number(it['ค่าโทรศัพท์']) || 0,
-    parking: Number(it['ค่าที่จอดรถ']) || 0,
-    due: b.due || dueOf(state.month)
-  };
-}
 
-async function loadBillDrafts(){
-  if(!currentAuthorizedUser) return;
-  try{
-    const s = await getDocs(query(collection(fbDb,'billDrafts'), where('month','==',state.month)));
-    const out = {};
-    s.forEach(d=>{
-      const x = d.data();
-      out[billDraftKey(String(x.room))] = {
-        rent:Number(x.rent)||0,
-        arrears:Number(x.arrears)||0,
-        common:Number(x.common)||0,
-        fine:Number(x.fine)||0,
-        phone:Number(x.phone)||0,
-        parking:Number(x.parking)||0,
-        due:x.due||dueOf(state.month)
-      };
-    });
-    state.billDrafts = out;
-  }catch(e){
-    console.error('loadBillDrafts',e);
-    toast('โหลดค่าปรับบิลรายเดือนไม่สำเร็จ: '+e.message);
-  }
+const draftFields={fRent:'rent',fArrears:'arrears',fCommon:'common',fFine:'fine',fPhone:'phone',fParking:'parking',fDue:'due'};
+const moneyKeys={rent:'ค่าเช่าห้อง',arrears:'ยอดค้างชำระเดิม',common:'ค่าส่วนกลาง',fine:'ค่าปรับ',phone:'ค่าโทรศัพท์',parking:'ค่าที่จอดรถ'};
+function finalBill(room,month=state.month){return state.bills.find(x=>x.month===month&&String(x.room)===String(room));}
+function isLockedBill(b){return !!b&&['ชำระแล้ว','ยกเลิก'].includes(b.status);}
+function savedBillDraft(room){const b=finalBill(room); if(!b)return {}; const out={due:b.due||dueOf(state.month)}; for(const [f,k] of Object.entries(moneyKeys))if(Object.hasOwn(b.items||{},k))out[f]=Number(b.items[k])||0; return out;}
+function normalizeDraft(x){const out={}; for(const f of [...Object.keys(moneyKeys),'due'])if(Object.hasOwn(x,f))out[f]=f==='due'?x[f]:Number(x[f])||0; out.rentOverride=Object.hasOwn(x,'rentOverride')?x.rentOverride===true:Object.hasOwn(x,'rent'); out.legacyRent=!Object.hasOwn(x,'rentOverride')&&Object.hasOwn(x,'rent'); return out;}
+async function loadBillDrafts(){const month=state.month; const s=await getDocs(query(collection(fbDb,'billDrafts'),where('month','==',month))); const out={}; s.forEach(d=>{const x=d.data();out[month+'|'+String(x.room)]=normalizeDraft(x);}); if(state.month===month)state.billDrafts=out;}
+function syncHint(text){$('draftSyncStatus').textContent=text;}
+function patchDraft(room,patch){
+ const key=billDraftKey(room); const old=state.billDrafts[key]||{};
+ const pending=state.draftPending[key]||{patch:{},base:{}};
+ for(const f of Object.keys(patch))if(!Object.hasOwn(pending.base,f))pending.base[f]=old[f]??null;
+ Object.assign(pending.patch,patch); state.draftPending[key]=pending;
+ state.billDrafts[key]={...old,...patch};
+ clearTimeout(state.billDraftTimers[key]); syncHint('กำลังรอซิงก์…');
+ state.billDraftTimers[key]=setTimeout(()=>flushBillDrafts().catch(e=>syncHint('ยังไม่บันทึก: '+e.message)),500);
 }
+async function persistPending(key,pending){
+ const [month,room]=key.split('|'), ref=doc(fbDb,'billDrafts',key), billRef=doc(fbDb,'bills',month+'_'+room), ar=doc(collection(fbDb,'auditLogs'));
+ return runTransaction(fbDb,async tx=>{
+  const [s,b]=await Promise.all([tx.get(ref),tx.get(billRef)]); if(b.exists())throw Error('บิลห้อง '+room+' ถูกบันทึกแล้ว กรุณาโหลดหน้าใหม่');
+  const old=s.exists()?normalizeDraft(s.data()):{}; const before={},after={};
+  for(const [f,v] of Object.entries(pending.patch)){const actual=old[f]??null; if(actual!==pending.base[f]&&actual!==v)throw Error('ห้อง '+room+' มีการแก้ '+f+' จากอีกเครื่อง กรุณาโหลดใหม่และตรวจสอบ'); before[f]=actual;after[f]=v;}
+  const patch={...pending.patch}; delete patch.legacyRent;
+  const rentOverride=Object.hasOwn(patch,'rentOverride')?patch.rentOverride:old.rentOverride===true;
+  tx.set(ref,{...patch,month,room,rentOverride,updatedAt:new Date().toISOString(),updatedBy:currentAuthUser.email,draftWriteAt:serverTimestamp()},{merge:true});
+  tx.set(ar,auditRecord('billDraft','update',room,key,before,after));
+  return {...old,...patch,rentOverride,legacyRent:false};
+ });
+}
+function flushBillDrafts(){
+ const work=async()=>{for(const key of Object.keys(state.draftPending)){
+   clearTimeout(state.billDraftTimers[key]); const p=state.draftPending[key]; delete state.draftPending[key];
+   try{state.draftInFlight++;const saved=await persistPending(key,p); const newer=state.draftPending[key]; if(newer){for(const f of Object.keys(newer.patch))if(Object.hasOwn(p.patch,f))newer.base[f]=saved[f]??null;} state.billDrafts[key]={...saved,...(newer?.patch||{})};}
+   catch(e){const newer=state.draftPending[key]; state.draftPending[key]={patch:{...p.patch,...(newer?.patch||{})},base:{...(newer?.base||{}),...p.base}};throw e;}finally{state.draftInFlight--;}
+ } syncHint('ซิงก์การแก้ไขแล้ว ✓');};
+ const job=state.draftChain.catch(()=>{}).then(work); state.draftChain=job; return job;
+}
+function currentRevision(room){const r=state.billRevision;return r?.key===billDraftKey(room)?r:null;}
+function applyBillEditState(){
+ const room=$('billRoom').value,b=finalBill(room),rev=currentRevision(room),can=canManageBilling()&&state.billingReady&&!state.billingBusy;
+ for(const id of Object.keys(draftFields))$(id).disabled=!can||!!b&&!rev||isLockedBill(b);
+ $('btnSaveBill').disabled=!can||!!b&&!rev||isLockedBill(b);
+ $('btnSaveAllBills').disabled=!can||!!state.billRevision;
+ $('btnResetRent').style.display=can&&(!b||rev)&&!isLockedBill(b)?'':'none';
+ $('btnReviseBill').style.display=can&&b&&!isLockedBill(b)&&!rev?'':'none';
+ $('btnCancelRevision').style.display=rev?'':'none';
+ const base=effectiveRent(room),d=state.billDrafts[billDraftKey(room)]||{};
+ $('rentSourceHint').textContent=b?(rev?'กำลังแก้บิลเดิม (ค่าน้ำ/ไฟเดิมคงไว้) — ต้องกดบันทึก':'บิลที่บันทึกแล้ว '+b.status+' · ใช้ยอดเดิม ไม่อิงราคาปัจจุบัน'+(!b.itemDetails?' · บิลเก่าไม่มี snapshot เลขมิเตอร์':'')):`ค่าเช่าประจำเดือนนี้ ${fmt(base)} บาท`+(d.rentOverride?' · ใช้ราคา override เฉพาะเดือน'+(d.legacyRent?' (draft เดิม กรุณาตรวจสอบ)':''):' · ใช้ราคาประจำ');
+}
+function discardRevision(){if(!state.billRevision)return true; if(!confirm('ยกเลิกการแก้ไขบิลที่ยังไม่ได้บันทึก?'))return false; state.billRevision=null;return true;}
+$('btnReviseBill').addEventListener('click',()=>{const room=$('billRoom').value,b=finalBill(room); if(!canManageBilling()||!b||isLockedBill(b))return; if(!confirm('แก้ไขบิลที่บันทึกแล้ว? ค่าน้ำ/ไฟและข้อมูลผู้พักเดิมจะคงไว้'))return; state.billRevision={key:billDraftKey(room),savedAt:b.savedAt||'',fields:savedBillDraft(room)};loadRoomIntoForm();});
+$('btnCancelRevision').addEventListener('click',()=>{if(discardRevision())loadRoomIntoForm();});
+$('btnReloadBilling').addEventListener('click',async()=>{if(state.billingBusy)return;if((Object.keys(state.draftPending).length||state.draftInFlight||state.billRevision||state.meterDirty)&&!confirm('โหลดข้อมูลล่าสุดและละทิ้งรายการที่ยังไม่ได้บันทึก?'))return;setBillingBusy(true);try{for(const t of Object.values(state.billDraftTimers))clearTimeout(t);await state.draftChain.catch(()=>{});state.draftPending={};state.billRevision=null;state.billingReady=false;await connect();syncHint('โหลดข้อมูลล่าสุดแล้ว ✓');}catch(e){toast(e.message);}finally{setBillingBusy(false);}});
+$('btnResetRent').addEventListener('click',()=>{const room=$('billRoom').value,b=finalBill(room),rev=currentRevision(room); if(!canManageBilling()||isLockedBill(b)||b&&!rev)return; if(rev)rev.fields.rent=effectiveRent(room); else patchDraft(room,{rent:effectiveRent(room),rentOverride:false}); loadRoomIntoForm();});
+window.addEventListener('beforeunload',e=>{if(Object.keys(state.draftPending).length||state.draftInFlight||state.billRevision||state.meterDirty){e.preventDefault();e.returnValue='';}});
 
-async function persistBillDraft(room){
-  if(!currentAuthorizedUser || !room || !canManageBilling()) return;
-  const key = billDraftKey(room);
-  const d = state.billDrafts[key];
-  if(!d) return;
-  const ref = doc(fbDb,'billDrafts',key);
-  const oldSnap = await getDoc(ref);
-  const before = oldSnap.exists()? {
-    rent:Number(oldSnap.data().rent)||0,
-    arrears:Number(oldSnap.data().arrears)||0,
-    common:Number(oldSnap.data().common)||0,
-    fine:Number(oldSnap.data().fine)||0,
-    phone:Number(oldSnap.data().phone)||0,
-    parking:Number(oldSnap.data().parking)||0,
-    due:oldSnap.data().due||''
-  } : null;
-  const after = {
-    rent:Number(d.rent)||0,
-    arrears:Number(d.arrears)||0,
-    common:Number(d.common)||0,
-    fine:Number(d.fine)||0,
-    phone:Number(d.phone)||0,
-    parking:Number(d.parking)||0,
-    due:d.due||dueOf(state.month)
-  };
-  await setDoc(ref,Object.assign({
-    month:state.month,
-    room:String(room),
-    updatedAt:new Date().toISOString(),
-    updatedBy:currentAuthUser?.email||''
-  },after),{merge:true});
-  if(JSON.stringify(before)!==JSON.stringify(after)){
-    await writeAudit({type:'billDraft',action:'update',entityId:key,room,before,after});
-  }
-}
-
-function scheduleBillDraftSave(room){
-  const key = billDraftKey(room);
-  clearTimeout(state.billDraftTimers[key]);
-  state.billDraftTimers[key] = setTimeout(async ()=>{
-    try{ await persistBillDraft(room); }
-    catch(e){ console.error(e); toast('ซิงก์ค่าบิลไม่สำเร็จ: '+e.message); }
-  }, 500);
-}
 
 /* ================= แท็บออกบิล ================= */
 function refreshBillForm(){
@@ -2062,7 +2095,7 @@ function billDraftKey(room){
 function defaultBillDraft(room){
   const rm = state.rooms.find(r=>String(r.room)===String(room)) || {};
   return {
-    rent: Number(rm.rent ?? 0),
+    rent: effectiveRent(room),
     arrears: 0,
     common: Number(rm.common ?? state.settings.commonFee ?? 0),
     fine: Number(rm.fine ?? state.settings.fineFee ?? 0),
@@ -2072,27 +2105,21 @@ function defaultBillDraft(room){
   };
 }
 
+
 function getBillDraft(room){
-  const finalized = savedBillDraft(room);
-  const draft = state.billDrafts[billDraftKey(room)] || {};
-  return Object.assign(defaultBillDraft(room), finalized, draft);
+ const b=finalBill(room); if(b)return {...defaultBillDraft(room),...savedBillDraft(room),...(currentRevision(room)?.fields||{})};
+ const d={...(state.billDrafts[billDraftKey(room)]||{})}; if(!d.rentOverride)delete d.rent;
+ return {...defaultBillDraft(room),...d};
+}
+function saveCurrentBillDraft(id){
+ if(!canManageBilling()||!state.billingReady||state.billingBusy||!draftFields[id])return;
+ const room=$('billRoom').value,b=finalBill(room),rev=currentRevision(room),f=draftFields[id],input=$(id); if(!room||isLockedBill(b)||b&&!rev)return;
+ if(input.value===''){syncHint('ช่อง '+f+' ยังว่าง — กรุณากรอกค่า');return;}
+ const value=f==='due'?input.value:Number(input.value); if(f!=='due'&&!validRent(value)){syncHint('กรุณากรอกจำนวนเงิน 0–100,000 บาท');return;}
+ if(rev){rev.fields[f]=value;}else{const patch={[f]:value}; if(f==='rent')patch.rentOverride=true; patchDraft(room,patch);}
+ applyBillEditState(); renderBill();
 }
 
-function saveCurrentBillDraft(){
-  if(!canManageBilling()) return;
-  const room = $('billRoom').value;
-  if(!room) return;
-  state.billDrafts[billDraftKey(room)] = {
-    rent: Number($('fRent').value) || 0,
-    arrears: Number($('fArrears').value) || 0,
-    common: Number($('fCommon').value) || 0,
-    fine: Number($('fFine').value) || 0,
-    phone: Number($('fPhone').value) || 0,
-    parking: Number($('fParking').value) || 0,
-    due: $('fDue').value || dueOf(state.month),
-  };
-  scheduleBillDraftSave(room);
-}
 
 function loadRoomIntoForm(){
   const room = $('billRoom').value;
@@ -2105,6 +2132,7 @@ function loadRoomIntoForm(){
   $('fParking').value = d.parking;
   $('fArrears').value = d.arrears;
   $('fDue').value     = d.due;
+  applyBillEditState();
   renderBill();
   renderBillHistory();
 }
@@ -2115,7 +2143,8 @@ function billData(room){
   const draft = getBillDraft(room);
   const w = unitsBilled(room,'water'), e = unitsBilled(room,'elec');
   const prev = state.prevReadings[room]||{}, cur = state.readings[room]||{};
-  const t = activeTenantOf(room);
+  const t = tenantForMonth(room);
+  const b = finalBill(room), rev=currentRevision(room);
   const items = [
     {name:'ค่าเช่าห้อง', key:'ค่าเช่าห้อง', amt:Number(draft.rent)||0},
     {name:'ค่าน้ำประปา'+(w.minApplied?' *':''), key:'ค่าน้ำประปา',
@@ -2128,9 +2157,17 @@ function billData(room){
     {name:'ค่าที่จอดรถ', key:'ค่าที่จอดรถ', amt:Number(draft.parking)||0, hideIfZero:true},
     {name:'ยอดค้างชำระเดิม', key:'ยอดค้างชำระเดิม', amt:Number(draft.arrears)||0, hideIfZero:true},
   ];
+  if(b){
+    const snap=Array.isArray(b.itemDetails)?b.itemDetails:[];
+    for(const i of items){const old=snap.find(x=>x.key===i.key); if(old)Object.assign(i,old); else if(i.key==='ค่าน้ำประปา'||i.key==='ค่าไฟฟ้า'){delete i.p;delete i.c;delete i.u;i.name=i.key;}
+      if(Object.hasOwn(b.items||{},i.key))i.amt=Number(b.items[i.key])||0;else i.amt=0;
+      if(rev){const f=Object.keys(moneyKeys).find(k=>moneyKeys[k]===i.key);if(f)i.amt=Number(rev.fields[f])||0;}
+    }
+    return {room,type:b.roomType||rm.type||'พัดลม',tenant:b.tenantName||'',tenantId:b.tenantId||'',moveInDate:b.moveInDate||'',items,total:rev?items.reduce((s,i)=>s+i.amt,0):b.total,minApplied:snap.some(x=>String(x.name||'').endsWith(' *')),wMin:snap.some(x=>x.key==='ค่าน้ำประปา'&&String(x.name||'').endsWith(' *')),eMin:snap.some(x=>x.key==='ค่าไฟฟ้า'&&String(x.name||'').endsWith(' *')),no:b.billNo||`INV-${state.month}-${room}`,due:rev?draft.due:b.due};
+  }
   const total = items.reduce((s,i)=>s+i.amt, 0);
   const [y,m] = state.month.split('-');
-  return {room, type: rm.type||'พัดลม', tenant: t? tenantName(t) : '', moveInDate:t? (t.moveInDate||'') : '',
+  return {room, type: rm.type||'พัดลม', tenant: t? tenantName(t) : '', tenantId:t?.tenantId||'', moveInDate:t? (t.moveInDate||'') : '',
     items, total, minApplied: w.minApplied||e.minApplied,
     wMin:w.minApplied, eMin:e.minApplied,
     no:`INV-${+y+543}${m}-${room}`, due:draft.due||dueOf(state.month)};
@@ -2155,8 +2192,8 @@ function renderBill(room){
   $('bpTotal').textContent = fmt(d.total)+' บาท';
   $('bpDue').textContent = thaiDate(d.due);
   const minParts = [];
-  if(d.wMin) minParts.push('น้ำขั้นต่ำ '+state.settings.waterMinUnits+' หน่วย');
-  if(d.eMin) minParts.push('ไฟขั้นต่ำ '+state.settings.elecMinUnits+' หน่วย');
+  if(d.wMin) minParts.push('น้ำขั้นต่ำ '+(d.items.find(i=>i.key==='ค่าน้ำประปา')?.u??state.settings.waterMinUnits)+' หน่วย');
+  if(d.eMin) minParts.push('ไฟขั้นต่ำ '+(d.items.find(i=>i.key==='ค่าไฟฟ้า')?.u??state.settings.elecMinUnits)+' หน่วย');
   $('bpMinNote').style.display = d.minApplied? '' : 'none';
   $('bpMinNote').textContent = d.minApplied? '* คิดตามหน่วยขั้นต่ำ ('+minParts.join(', ')+')' : '';
   $('bpPayNote').textContent = state.settings.payNote||'';
@@ -2175,16 +2212,21 @@ function renderBillHistory(){
 }
 
 /* ================= ส่งออก PNG / PDF ================= */
+async function prepareExport(all){
+ if(!state.billingReady||state.billingBusy||state.billRevision){toast('กรุณาบันทึกหรือยกเลิกการแก้ไขบิลก่อน');return false;}
+ setBillingBusy(true);try{await refreshBillingSource();const rooms=all?exportRooms().map(r=>String(r.room)):[$('billRoom').value];for(const r of rooms){if(finalBill(r)?.status==='ยกเลิก')throw Error('บิลถูกยกเลิก');checkBillingInput(r);} loadRoomIntoForm();return true;}catch(e){toast('ยังส่งออกไม่ได้: '+e.message);setBillingBusy(false);return false;}
+}
 async function captureBill(){
   return html2canvas($('billPaper'), {scale:2.5, backgroundColor:'#ffffff', useCORS:true});
 }
 async function downloadPNG(){
-  const d = renderBill();
+  if(!await prepareExport(false))return;
+  try{const d = renderBill();
   const canvas = await captureBill();
   const a = document.createElement('a');
   a.download = `บิล_${d.room}_${state.month}.png`;
   a.href = canvas.toDataURL('image/png');
-  a.click(); toast('บันทึกภาพ PNG แล้ว ✓');
+  a.click(); toast('บันทึกภาพ PNG แล้ว ✓');}catch(e){toast(e.message);}finally{setBillingBusy(false);}
 }
 function canvasToPdfPage(pdf, canvas, addNew){
   if(addNew) pdf.addPage();
@@ -2196,18 +2238,19 @@ function canvasToPdfPage(pdf, canvas, addNew){
   pdf.addImage(canvas.toDataURL('image/jpeg', .95), 'JPEG', (pw-w)/2, 10, w, h);
 }
 async function downloadPDF(){
-  const d = renderBill();
+  if(!await prepareExport(false))return;
+  try{const d = renderBill();
   const canvas = await captureBill();
   const pdf = new jspdf.jsPDF({unit:'mm', format:'a5'});
   canvasToPdfPage(pdf, canvas, false);
-  pdf.save(`บิล_${d.room}_${state.month}.pdf`); toast('บันทึก PDF แล้ว ✓');
+  pdf.save(`บิล_${d.room}_${state.month}.pdf`); toast('บันทึก PDF แล้ว ✓');}catch(e){toast(e.message);}finally{setBillingBusy(false);}
 }
 function exportRooms(){
   const officeRooms = ['101', '102'];
   return state.rooms.filter(r => {
     const room = String(r.room);
-    const tenant = activeTenantOf(room);
-    return !officeRooms.includes(room) && !!tenant;
+    const b=finalBill(room);
+    return !officeRooms.includes(room) && (b?b.status!=='ยกเลิก':!!tenantForMonth(room));
   });
 }
 
@@ -2233,7 +2276,6 @@ function generatedStamp(){
 }
 
 function buildExecutiveSummaries(){
-  saveCurrentBillDraft();
   const officeRooms = ['101','102'];
   let invoiceTotal = 0;
   let waterTotal = 0;
@@ -2243,8 +2285,8 @@ function buildExecutiveSummaries(){
 
   sortedRoomRecords().forEach(rm => {
     const room = String(rm.room);
-    const tenant = activeTenantOf(room);
-    const occupied = !!tenant;
+    const tenant = billedTenant(room);
+    const occupied = !!tenant&&finalBill(room)?.status!=='ยกเลิก';
     const isOffice = officeRooms.includes(room);
     const bill = billData(room);
 
@@ -2264,7 +2306,7 @@ function buildExecutiveSummaries(){
 
     amountRows.push(`<tr>
       <td class="center"><b>${esc(room)}</b></td>
-      <td>${esc(rm.type || typeOf(room) || '-')}</td>
+      <td>${esc(bill.type || rm.type || '-')}</td>
       <td>${occupied ? esc(tenant.firstName || '') : '—'}</td>
       <td>${occupied ? esc(tenant.lastName || '') : '—'}</td>
       <td class="num">${amountText}</td>
@@ -2284,7 +2326,7 @@ function buildExecutiveSummaries(){
 
     utilityRows.push(`<tr>
       <td class="center"><b>${esc(room)}</b></td>
-      <td>${esc(rm.type || typeOf(room) || '-')}</td>
+      <td>${esc(bill.type || rm.type || '-')}</td>
       <td>${occupied ? esc(tenant.firstName || '') : '—'}</td>
       <td>${occupied ? esc(tenant.lastName || '') : '—'}</td>
       <td class="num">${waterText}</td>
@@ -2341,9 +2383,10 @@ function addCanvasToCurrentPdfPage(pdf, canvas, margin=6){
 }
 
 async function downloadAllPNGZip(){
-  if(typeof JSZip === 'undefined'){ toast('ยังโหลด JSZip ไม่สำเร็จ กรุณารีเฟรชหน้าเว็บ'); return; }
+  if(!await prepareExport(true))return;
+  if(typeof JSZip === 'undefined'){ toast('ยังโหลด JSZip ไม่สำเร็จ กรุณารีเฟรชหน้าเว็บ');setBillingBusy(false); return; }
   const rooms = exportRooms();
-  if(!rooms.length){ toast('ไม่มีห้องที่ต้องสร้างบิล'); return; }
+  if(!rooms.length){ toast('ไม่มีห้องที่ต้องสร้างบิล');setBillingBusy(false); return; }
   const keepRoom = $('billRoom').value;
   const zip = new JSZip();
   $('btnAllPNG').disabled = true;
@@ -2366,12 +2409,13 @@ async function downloadAllPNGZip(){
     toast('ดาวน์โหลด PNG ทุกห้องเป็น ZIP แล้ว ✓');
   }catch(e){ toast('สร้างรูปบิลไม่สำเร็จ: ' + e.message); }
   if(keepRoom) renderBill(keepRoom);
-  $('btnAllPNG').disabled = false;
+  $('btnAllPNG').disabled = false;setBillingBusy(false);
 }
 
 async function downloadAllPDF(){
+  if(!await prepareExport(true))return;
   const rooms = exportRooms();
-  if(!rooms.length){ toast('ไม่มีห้องที่ต้องสร้าง PDF'); return; }
+  if(!rooms.length){ toast('ไม่มีห้องที่ต้องสร้าง PDF');setBillingBusy(false); return; }
 
   toast('กำลังสร้างหน้าสรุปและบิลทุกห้อง…');
   $('btnAllPDF').disabled = true;
@@ -2428,57 +2472,44 @@ async function downloadAllPDF(){
     toast('สร้าง PDF ไม่สำเร็จ: ' + e.message);
   } finally {
     if(keepRoom) renderBill(keepRoom);
-    $('btnAllPDF').disabled = false;
+    $('btnAllPDF').disabled = false;setBillingBusy(false);
   }
 }
+
+function checkBillingInput(room){
+ if(finalBill(room))return;
+ if(!tenantForMonth(room))throw Error('ห้อง '+room+' ไม่มีผู้พักในเดือนที่เลือก');
+ if(state.tenants.filter(t=>String(t.room)===String(room)&&(!t.moveInDate||t.moveInDate<=state.month+'-31')&&(t.moveOutDate?t.moveOutDate>=state.month+'-01':t.status==='active')).length>1)throw Error('ห้อง '+room+' มีผู้พักมากกว่า 1 รายในเดือนเดียว กรุณาตรวจสอบก่อนออกบิล');
+ if(unitsRaw(room,'water')===null||unitsRaw(room,'elec')===null||Number(state.readings[room]?.water)<Number(state.prevReadings[room]?.water))throw Error('ห้อง '+room+' ข้อมูลมิเตอร์ไม่ครบหรือผิดปกติ');
+ if(!validRent(Number(getBillDraft(room).rent)))throw Error('ห้อง '+room+' ค่าเช่าไม่ถูกต้อง');
+}
+async function refreshBillingSource(){
+ if(state.meterDirty)throw Error('กรุณาบันทึกมิเตอร์ก่อนออกบิล/ส่งออก');
+ await flushBillDrafts(); const boot=await api('bootstrap');state.rooms=boot.rooms;state.tenants=boot.tenants;Object.assign(state.settings,boot.settings||{});await Promise.all([loadBills(),loadRentSchedules(),loadMonth()]); await loadBillDrafts(); renderMeterGrid();
+}
+function flatBill(d){const flat={};d.items.forEach(i=>flat[i.key||i.name]=i.amt);return {...d,items:flat,itemDetails:d.items.map(i=>Object.fromEntries(Object.entries(i).filter(([k,v])=>v!==undefined)))};}
+function setBillingBusy(v){state.billingBusy=v;$('monthInput').disabled=v;$('billRoom').disabled=v;$('btnSaveReadings').disabled=v;document.querySelectorAll('#roomsGrid input').forEach(x=>x.disabled=v);applyBillEditState();}
 async function saveBillToSheet(){
-  if(!canManageBilling()){ toast('บัญชีนี้ไม่มีสิทธิ์บันทึก/แก้ยอดบิล'); return; }
-  saveCurrentBillDraft();
-  await persistBillDraft($('billRoom').value);
-  const d = renderBill();
-  const flat = {}; d.items.forEach(i=>flat[i.key||i.name]=i.amt);
-  try{
-    await api('savebill', {}, {month:state.month,
-      bill:{room:d.room, no:d.no, due:d.due, total:d.total, items:flat}});
-    await loadBills();
-    renderBillsTable(); renderInvoiceSummary(); renderBillHistory(); renderDashboard();
-    toast('บันทึกยอดบิลลง Firebase แล้ว ✓');
-  }catch(e){ toast('บันทึกไม่สำเร็จ: '+e.message); }
+ if(!canManageBilling()||!state.billingReady||state.billingBusy)return;
+ const room=$('billRoom').value, rev=currentRevision(room), was=finalBill(room); if(was&&!rev)return;
+ if(Object.keys(draftFields).some(id=>$(id).value===''||(id!=='fDue'&&!validRent(Number($(id).value))))){toast('กรุณากรอกข้อมูลบิลให้ครบและถูกต้อง');return;}
+ if(rev&&!confirm('ยืนยันบันทึกการแก้ไขบิลเดิม?'))return;
+ setBillingBusy(true);
+ try{await refreshBillingSource(); if(finalBill(room)&&!rev)throw Error('บิลถูกออกแล้วจากอีกเครื่อง'); checkBillingInput(room);
+   const d=billData(room); await api('savebill',{}, {month:state.month,bill:flatBill(d),revise:!!rev,expectedSavedAt:rev?.savedAt});
+   state.billRevision=null; await loadBills(); loadRoomIntoForm();renderBillsTable();renderInvoiceSummary();renderDashboard();toast('บันทึกยอดบิลแล้ว ✓');
+ }catch(e){toast('บันทึกไม่สำเร็จ: '+e.message);}finally{setBillingBusy(false);}
 }
 async function saveAllBillsToSheet(){
-  if(!canManageBilling()){ toast('บัญชีนี้ไม่มีสิทธิ์บันทึก/แก้ยอดบิล'); return; }
-  saveCurrentBillDraft();
-  await persistBillDraft($('billRoom').value);
-  const btn = $('btnSaveAllBills');
-  if(btn) btn.disabled = true;
-  const keepRoom = $('billRoom').value;
-  const officeRooms = ['101', '102'];
-  toast('กำลังบันทึกบิลทุกห้องของเดือนนี้…');
-  let saved = 0, skipped = 0, failed = 0;
-  try{
-    for(const rm of state.rooms){
-      const room = String(rm.room);
-      const tenant = activeTenantOf(room);
-      if(officeRooms.includes(room)){ skipped++; continue; }
-      if(!tenant){ skipped++; continue; }
-      try{
-        const d = billData(room);
-        const flat = {};
-        d.items.forEach(i => flat[i.key || i.name] = i.amt);
-        await api('savebill', {}, {month: state.month,
-          bill: {room: d.room, no: d.no, due: d.due, total: d.total, items: flat}});
-        saved++;
-      }catch(err){ console.error('save bill failed room', room, err); failed++; }
-    }
-    await loadBills();
-    if(keepRoom && [...$('billRoom').options].some(o => o.value === keepRoom)){
-      $('billRoom').value = keepRoom;
-    }
-    renderBillsTable(); renderInvoiceSummary(); renderBillHistory(); renderDashboard();
-    toast(`บันทึกบิลแล้ว ${saved} ห้อง, ข้าม ${skipped} ห้อง${failed ? ', ล้มเหลว '+failed+' ห้อง' : ''} ✓`);
-  }catch(e){ toast('บันทึกบิลทุกห้องไม่สำเร็จ: ' + e.message); }
-  if(btn) btn.disabled = false;
+ if(!canManageBilling()||!state.billingReady||state.billingBusy||state.billRevision)return;
+ if(!confirm('บันทึกเฉพาะห้องที่ยังไม่มีบิล? บิลที่มีอยู่แล้วจะไม่ถูกแก้ไข'))return;
+ setBillingBusy(true);let saved=0,skipped=0,failed=[];
+ try{await refreshBillingSource();for(const rm of state.rooms){const room=String(rm.room);if(['101','102'].includes(room)||finalBill(room)||!tenantForMonth(room)){skipped++;continue;}
+   try{checkBillingInput(room);await api('savebill',{}, {month:state.month,bill:flatBill(billData(room)),revise:false});saved++;}catch(e){failed.push(room);console.error(e);}}
+   await loadBills();loadRoomIntoForm();renderBillsTable();renderInvoiceSummary();renderDashboard();toast(`บันทึก ${saved} ห้อง · ข้าม ${skipped} · ไม่สำเร็จ ${failed.length}`);if(failed.length)alert('ห้องที่ยังไม่บันทึก: '+failed.join(', ')+' กรุณาตรวจสอบมิเตอร์หรือข้อมูลที่ถูกแก้จากอีกเครื่อง');
+ }catch(e){toast('บันทึกไม่สำเร็จ: '+e.message);}finally{setBillingBusy(false);}
 }
+
 
 /* ================= แท็บรายการบิล ================= */
 function dispStatus(b){
@@ -2504,8 +2535,8 @@ function renderInvoiceSummary(){
     .sort((a,b) => String(a.room).localeCompare(String(b.room), 'th', {numeric:true}))
     .map(r => {
       const room = String(r.room);
-      const tenant = activeTenantOf(room);
-      const occupied = !!tenant;
+      const tenant = billedTenant(room);
+      const occupied = !!tenant&&finalBill(room)?.status!=='ยกเลิก';
       const bill = billOfSelectedMonth(room);
       const isOffice = officeRooms.includes(room);
       let amountHtml = '';
@@ -2538,13 +2569,13 @@ function renderBillsTable(){
   list.sort((a,b)=> b.month.localeCompare(a.month) || String(a.room).localeCompare(String(b.room)));
   $('billsRows').innerHTML = list.length? list.map(b=>{
     const st = dispStatus(b);
-    const tenant = activeTenantOf(b.room);
+    const tenant = b.tenantName||'';
     const cls = st==='ชำระแล้ว'?'green':st==='ค้างชำระ'?'red':st==='ยกเลิก'?'gray':'amber';
     const canPay = st==='รอชำระ'||st==='ค้างชำระ';
     return `<tr>
       <td>${thaiMonthShort(b.month)}</td>
       <td><b>${b.room}</b></td>
-      <td>${tenant? esc(tenantName(tenant)):'-'}</td>
+      <td>${tenant? esc(tenant):'-'}</td>
       <td class="num">${fmt(b.total)}</td>
       <td>${thaiDateShort(b.due)}</td>
       <td><span class="badge ${cls}">${st}</span></td>
@@ -2558,7 +2589,7 @@ function renderBillsTable(){
             : ''
       }</td>
     </tr>`;
-  }).join('') : `<tr><td colspan="8" class="hint" style="padding:18px">ยังไม่มีบิล${f==='month'? 'ของเดือนนี้ — สร้างจากแท็บ "ออกบิล" แล้วกด "บันทึกยอดบิลลง Sheet"':''}</td></tr>`;
+  }).join('') : `<tr><td colspan="8" class="hint" style="padding:18px">ยังไม่มีบิล${f==='month'? 'ของเดือนนี้ — สร้างจากแท็บ "ออกบิล" แล้วกด "บันทึกยอดบิล"':''}</td></tr>`;
 }
 async function setStatus(month, room, status){
   try{
@@ -2961,27 +2992,23 @@ function readSettingsForm(){
 
 /* ================= เริ่มต้น / อีเวนต์ ================= */
 $('monthInput').value = state.month;
+
 $('monthInput').addEventListener('change', async e=>{
-  saveCurrentBillDraft();
-  state.month = e.target.value;
-  await Promise.all([loadMonth(), loadBills()]);
-  await loadBillDrafts();
-  renderMeterGrid(); loadRoomIntoForm(); renderDashboard(); renderInvoiceSummary(); renderBillsTable(); renderMeterPhotos();
+ const old=state.month, next=e.target.value;if(!validMonth(next)||(state.meterDirty&&!confirm('ยังไม่ได้บันทึกมิเตอร์ ต้องการละทิ้งและเปลี่ยนเดือนหรือไม่?'))||!discardRevision()){$('monthInput').value=old;return;}
+ setBillingBusy(true);try{await flushBillDrafts(); state.month=next;state.billingReady=false;await Promise.all([loadMonth(),loadBills(),loadRentSchedules()]);await loadBillDrafts();state.billingReady=true;renderAll();}catch(err){toast('โหลดเดือนใหม่ไม่สำเร็จ: '+err.message);if(state.month===old){$('monthInput').value=old;}else{state.billingReady=false;}}finally{setBillingBusy(false);}
 });
 $('btnSaveReadings').addEventListener('click', saveReadings);
-$('billRoom').addEventListener('change', async ()=>{
-  await loadRoomIntoForm();
-});
-['fRent','fArrears','fCommon','fFine','fPhone','fParking','fDue']
-  .forEach(id=>$(id).addEventListener('input', ()=>{
-    saveCurrentBillDraft();
-    renderBill();
-  }));
+let lastBillRoom='';
+$('billRoom').addEventListener('focus',()=>{lastBillRoom=$('billRoom').value;});
+$('billRoom').addEventListener('change',()=>{if(!discardRevision()){$('billRoom').value=lastBillRoom;return;}lastBillRoom=$('billRoom').value;loadRoomIntoForm();});
+Object.keys(draftFields).forEach(id=>$(id).addEventListener('input',()=>saveCurrentBillDraft(id)));
+
+
 $('btnPNG').addEventListener('click', downloadPNG);
 $('btnPDF').addEventListener('click', downloadPDF);
 $('btnAllPNG').addEventListener('click', downloadAllPNGZip);
 $('btnAllPDF').addEventListener('click', downloadAllPDF);
-$('btnPrint').addEventListener('click', ()=>{ renderBill(); window.print(); });
+$('btnPrint').addEventListener('click', async()=>{if(await prepareExport(false)){try{renderBill();window.print();}finally{setBillingBusy(false);}}});
 $('btnSaveBill').addEventListener('click', saveBillToSheet);
 $('btnConnect').addEventListener('click', ()=>{});
 $('btnSaveLocal').addEventListener('click', ()=>{
@@ -3011,7 +3038,7 @@ $('authLoginBtn').addEventListener('click', async ()=>{
   try{ await signInWithPopup(fbAuth, fbProvider); }
   catch(e){ $('authGateStatus').className='auth-status bad'; $('authGateStatus').textContent='Login ไม่สำเร็จ: '+e.message; }
 });
-$('authLogoutBtn').addEventListener('click', ()=>signOut(fbAuth));
+$('authLogoutBtn').addEventListener('click', async()=>{try{if(!discardRevision()||(state.meterDirty&&!confirm('ยังไม่ได้บันทึกมิเตอร์ ต้องการออกจากระบบหรือไม่?')))return;await flushBillDrafts();await signOut(fbAuth);}catch(e){toast('ยังออกจากระบบไม่ได้: '+e.message);}});
 
 onAuthStateChanged(fbAuth, async user=>{
   currentAuthUser = user || null;
@@ -3045,7 +3072,6 @@ onAuthStateChanged(fbAuth, async user=>{
     applyRolePermissions();
 
     fillSettingsForm();
-    await loadMonth();
     await connect();
     $('authGate').classList.add('hidden');
   }catch(e){
